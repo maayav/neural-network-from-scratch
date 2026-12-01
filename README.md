@@ -1,2 +1,1 @@
-# neural-network-from-scratch
-Neural network implemented from scratch in NumPy.
+A neural network built from scratch in NumPy, trained on MNIST.
