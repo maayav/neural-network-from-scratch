@@ -7,7 +7,7 @@ def sigmoid(x):
 def deriv_sigmoid(x):
     #Derivative of sigmoid: f'(x)=f(x)*(1-f(x))
     fx=sigmoid(x)
-    return fx * (1 - f(x))
+    return fx * (1 - fx)
 
 def mse_loss(y_true,y_pred):
     #y_true and y_pred are numpy arr of the same len
@@ -136,4 +136,4 @@ network.train(data, all_y_trues)
 emily = np.array([-7, -3]) # 128 pounds, 63 inches
 Bobby = np.array([20, 2])  # 155 pounds, 68 inches
 print("Emily: %.3f" % network.feedforward(emily)) # 0.951 - F
-print("Frank: %.3f" % network.feedforward(frank)) # 0.039 - M
+print("Bobby: %.3f" % network.feedforward(Bobby)) # 0.039 - M
