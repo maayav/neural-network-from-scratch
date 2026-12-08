@@ -39,32 +39,34 @@ def init_params(n_input=784, n_hidden=64, n_output=10, seed=0):
 
 def sigmoid(z):
     return 1/(1+np.exp(-z))
-    raise NotImplementedError("TODO: sigmoid")
+    
 
 
 def softmax(z):
     z_shifted = z-z.max(axis=1,keepdims=True)
     exp_z=np.exp(z_shifted)
     return exp_z / np.sum(exp_z,axis=1,keepdims=True)
-    raise NotImplementedError("TODO: softmax")
+
 
 
 def forward(X, params):
-    # TODO: Z1 = X @ W1 + b1
-    #       A1 = sigmoid(Z1)
-    #       Z2 = A1 @ W2 + b2
-    #       A2 = softmax(Z2)
-    # Return A1 and A2 (you will need A1 tomorrow for the backward pass).
-    raise NotImplementedError("TODO: forward")
+
+    W1,b1 = params["W1"] , params["b1"]
+    W2,b2 = params["W2"] , params["b2"]
+
+    Z1 = X @ W1 + b1
+    A1 = sigmoid(Z1)
+    Z2= A1 @ W2 + b2 
+    A2 = softmax(Z2)
+    return (A1,A2)
 
 
 
 # Step 4: loss function
 
 def cross_entropy(A2, Y):
-    # TODO: average over the batch of  -sum(Y * log(A2))  for each example.
-    # Hint: add a tiny number like 1e-12 inside the log so log(0) never happens.
-    raise NotImplementedError("TODO: cross_entropy")
+    loss = -np.sum(Y * np.log(A2 +1e-12),axis=1)
+    return np.mean(loss)
 
 
 
