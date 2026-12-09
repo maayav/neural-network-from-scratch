@@ -1,25 +1,22 @@
 """Neural network from scratch on MNIST, NumPy only.
 
 Network: 784 inputs -> 64 hidden neurons (sigmoid) -> 10 outputs (softmax).
-
-
 """
 import time
 import numpy as np
 from sklearn.datasets import fetch_openml
 
 
-# Step 1: load and prepare the data 
-
+# Step 1: load and prepare the data
 def load_data():
-    mnist = fetch_openml("mnist_784", version=1, as_frame=False , parser ="liac-arff")
-    X = mnist.data / 255.0                 # shape (70000, 784), pixels scaled to 0-1
-    y = mnist.target.astype(int)           # shape (70000,), digits 0-9
-    X_train, X_test = X[:60000], X[60000:]
-    y_train, y_test = y[:60000], y[60000:]
-    Y_train = np.eye(10)[y_train]          # one-hot labels, shape (60000, 10)
-    Y_test = np.eye(10)[y_test]
-    return X_train, Y_train, y_train, X_test, Y_test, y_test
+    mnist = fetch_openml("mnist_784", version=1, as_frame=False, parser="liac-arff")
+    data = mnist.data / 255.0                 # shape (70000, 784), pixels scaled to 0-1
+    labels = mnist.target.astype(int)         # shape (70000,), digits 0-9
+    train_data, test_data = data[:60000], data[60000:]
+    train_labels, test_labels = labels[:60000], labels[60000:]
+    all_y_trues_train = np.eye(10)[train_labels]  # one-hot labels, shape (60000, 10)
+    all_y_trues_test = np.eye(10)[test_labels]
+    return train_data, all_y_trues_train, train_labels, test_data, all_y_trues_test, test_labels
 
 
 # Step 2: initialize the weights
@@ -34,63 +31,81 @@ def init_params(n_input=784, n_hidden=64, n_output=10, seed=0):
     return {"W1": W1, "b1": b1, "W2": W2, "b2": b2}
 
 
-
 # Step 3: forward pass
-
-def sigmoid(z):
-    return 1/(1+np.exp(-z))
-    
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
 
 
-def softmax(z):
-    z_shifted = z-z.max(axis=1,keepdims=True)
-    exp_z=np.exp(z_shifted)
-    return exp_z / np.sum(exp_z,axis=1,keepdims=True)
+def deriv_sigmoid(h):
+    return h * (1 - h)
 
 
+def softmax(x):
+    x_shifted = x - x.max(axis=1, keepdims=True)
+    exp_x = np.exp(x_shifted)
+    return exp_x / np.sum(exp_x, axis=1, keepdims=True)
 
-def forward(X, params):
 
-    W1,b1 = params["W1"] , params["b1"]
-    W2,b2 = params["W2"] , params["b2"]
+def feedforward(x, params):
+    W1, b1 = params["W1"], params["b1"]
+    W2, b2 = params["W2"], params["b2"]
 
-    Z1 = X @ W1 + b1
-    A1 = sigmoid(Z1)
-    Z2= A1 @ W2 + b2 
-    A2 = softmax(Z2)
-    return (A1,A2)
-
+    sum_h = x @ W1 + b1
+    h = sigmoid(sum_h)
+    sum_o = h @ W2 + b2
+    y_pred = softmax(sum_o)
+    return (h, y_pred)
 
 
 # Step 4: loss function
-
-def cross_entropy(A2, Y):
-    loss = -np.sum(Y * np.log(A2 +1e-12),axis=1)
+def cross_entropy_loss(y_true, y_pred):
+    loss = -np.sum(y_true * np.log(y_pred + 1e-12), axis=1)
     return np.mean(loss)
 
 
+# Step 5: backward pass
+def backward(x, y_true, h, y_pred, params):
+    num_samples = x.shape[0]
+    W2 = params["W2"]
 
-# for tomorrow:
-#   backward(...)        compute the gradients
-#   train(...)           mini-batch loop with W -= learning_rate * dW
-#   accuracy(...)        test accuracy after every epoch (and time the run!)
-# ---------------------------------------------------------------------------
+    # Output layer gradients
+    d_L_d_sum_o = (y_pred - y_true) / num_samples
+    d_L_d_W2 = h.T @ d_L_d_sum_o
+    d_L_d_b2 = np.sum(d_L_d_sum_o, axis=0, keepdims=True)
+
+    # Hidden layer gradients
+    d_L_d_h = d_L_d_sum_o @ W2.T
+    d_L_d_sum_h = d_L_d_h * deriv_sigmoid(h)
+    d_L_d_W1 = x.T @ d_L_d_sum_h  # Fixed: uppercase .T for transpose
+    d_L_d_b1 = np.sum(d_L_d_sum_h, axis=0, keepdims=True)
+
+    return {
+        "d_L_d_W1": d_L_d_W1,
+        "d_L_d_b1": d_L_d_b1,
+        "d_L_d_W2": d_L_d_W2,
+        "d_L_d_b2": d_L_d_b2,
+    }
+
+def accuracy(x,true_digits,params):
+    _,y_pred = feedforward(x,params)
+    predicted_digits = np.argmax(y_pred, axis = 1)
+    return np.mean(predicted_digits == true_digits )
 
 
 if __name__ == "__main__":
-    X_train, Y_train, y_train, X_test, Y_test, y_test = load_data()
-    print("X_train:", X_train.shape, " expected (60000, 784)")
-    print("Y_train:", Y_train.shape, " expected (60000, 10)")
+    train_data, all_y_trues_train, train_labels, test_data, all_y_trues_test, test_labels = load_data()
+    print("train_data:", train_data.shape, " expected (60000, 784)")
+    print("all_y_trues_train:", all_y_trues_train.shape, " expected (60000, 10)")
 
     params = init_params()
     for name, value in params.items():
         print(name, value.shape)
 
-    # Checks for steps 3 and 4 (these fail until you fill in the TODOs):
-    A1, A2 = forward(X_train[:5], params)
-    print("A1:", A1.shape, " expected (5, 64)")
-    print("A2:", A2.shape, " expected (5, 10)")
-    print("each row of A2 sums to:", A2.sum(axis=1), " expected all 1.0")
+    # Checks for steps 3 and 4:
+    h, y_pred = feedforward(train_data[:5], params)
+    print("h:", h.shape, " expected (5, 64)")
+    print("y_pred:", y_pred.shape, " expected (5, 10)")
+    print("each row of y_pred sums to:", y_pred.sum(axis=1), " expected all 1.0")
 
-    A1, A2 = forward(X_train[:1000], params)
-    print("initial loss:", cross_entropy(A2, Y_train[:1000]), " expected about 2.3")
+    h, y_pred = feedforward(train_data[:1000], params)
+    print("initial loss:", cross_entropy_loss(all_y_trues_train[:1000], y_pred), " expected about 2.3")
