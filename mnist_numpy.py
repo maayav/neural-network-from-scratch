@@ -76,7 +76,7 @@ def backward(x, y_true, h, y_pred, params):
     # Hidden layer gradients
     d_L_d_h = d_L_d_sum_o @ W2.T
     d_L_d_sum_h = d_L_d_h * deriv_sigmoid(h)
-    d_L_d_W1 = x.T @ d_L_d_sum_h  # Fixed: uppercase .T for transpose
+    d_L_d_W1 = x.T @ d_L_d_sum_h
     d_L_d_b1 = np.sum(d_L_d_sum_h, axis=0, keepdims=True)
 
     return {
@@ -86,10 +86,42 @@ def backward(x, y_true, h, y_pred, params):
         "d_L_d_b2": d_L_d_b2,
     }
 
-def accuracy(x,true_digits,params):
-    _,y_pred = feedforward(x,params)
-    predicted_digits = np.argmax(y_pred, axis = 1)
-    return np.mean(predicted_digits == true_digits )
+
+def accuracy(x, true_digits, params):
+    _, y_pred = feedforward(x, params)
+    predicted_digits = np.argmax(y_pred, axis=1)
+    return np.mean(predicted_digits == true_digits)
+
+
+def train(X_train, Y_train, X_test, y_test, params, learning_rate=0.1, epochs=20, batch_size=64, seed=0):
+    rng = np.random.default_rng(seed)
+    n = X_train.shape[0]
+    start = time.time()
+
+    for epoch in range(epochs):
+        order = rng.permutation(n)
+        X_shuf = X_train[order]
+        Y_shuf = Y_train[order]
+
+        for i in range(0, n, batch_size):
+            xb = X_shuf[i:i + batch_size]
+            yb = Y_shuf[i:i + batch_size]
+
+            h, y_pred = feedforward(xb, params)
+            grads = backward(xb, yb, h, y_pred, params)
+
+            params["W1"] -= learning_rate * grads["d_L_d_W1"]
+            params["b1"] -= learning_rate * grads["d_L_d_b1"]
+            params["W2"] -= learning_rate * grads["d_L_d_W2"]
+            params["b2"] -= learning_rate * grads["d_L_d_b2"]
+
+        _, train_pred = feedforward(X_train, params)
+        loss = cross_entropy_loss(Y_train, train_pred)
+        acc = accuracy(X_test, y_test, params)
+        print(f"epoch {epoch + 1}/{epochs}  loss {loss:.4f}  test accuracy {acc:.4f}")
+
+    print(f"training time : {time.time() - start:.1f} s")
+    return params
 
 
 if __name__ == "__main__":
@@ -109,3 +141,5 @@ if __name__ == "__main__":
 
     h, y_pred = feedforward(train_data[:1000], params)
     print("initial loss:", cross_entropy_loss(all_y_trues_train[:1000], y_pred), " expected about 2.3")
+
+    params = train(train_data, all_y_trues_train, test_data, test_labels, params)
